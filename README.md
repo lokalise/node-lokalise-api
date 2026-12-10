@@ -5,6 +5,8 @@
 [![Code Coverage](https://qlty.sh/gh/lokalise/projects/node-lokalise-api/coverage.svg)](https://qlty.sh/gh/lokalise/projects/node-lokalise-api)
 [![Maintainability](https://qlty.sh/gh/lokalise/projects/node-lokalise-api/maintainability.svg)](https://qlty.sh/gh/lokalise/projects/node-lokalise-api)
 [![NPM Downloads][npm-downloads-image]][npm-downloads-url]
+[![Publish to npm][npm-publish-image]][npm-publish-url]
+[![npm Trusted Publishing][npm-trusted-publishing-image]][npm-trusted-publishing-url]
 
 Official Node.js SDK for the Lokalise Expert and Vantage APIs.
 
@@ -126,3 +128,7 @@ Copyright (c) [Lokalise group](http://lokalise.com) and [Ilya Krukowski](http://
 
 [npm-downloads-image]: https://img.shields.io/npm/dm/%40lokalise%2Fnode-api
 [npm-downloads-url]: https://npmcharts.com/compare/@lokalise/node-api?minimal=true
+[npm-publish-image]: https://github.com/lokalise/node-lokalise-api/actions/workflows/publish.yml/badge.svg
+[npm-publish-url]: https://github.com/lokalise/node-lokalise-api/actions/workflows/publish.yml
+[npm-trusted-publishing-image]: https://img.shields.io/badge/npm-trusted%20publishing-CB3837?logo=npm&logoColor=white
+[npm-trusted-publishing-url]: https://docs.npmjs.com/trusted-publishers/
