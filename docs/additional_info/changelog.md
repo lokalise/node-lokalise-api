@@ -2,6 +2,11 @@
 ---
 # Changelog
 
+## 17.0.2 (10-Dec-2026)
+
+* Publish with OIDC
+* Update deps
+
 ## 17.0.1 (23-Oct-2026)
 
 * Export Vantage error-related objects

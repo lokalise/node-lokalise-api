@@ -113,6 +113,7 @@ const vantageApi = new LokaliseApiVantage({
 Full docs live at: [lokalise.github.io/node-lokalise-api](https://lokalise.github.io/node-lokalise-api/).
 
 Also useful:
+
 - [repo containing some usage examples](https://github.com/bodrovis-learning/Lokalise-APIv2-Samples)
 - [blog post with explanations](https://lokalise.com/blog/lokalise-apiv2-in-practice/)
 - [free course "Lokalise for developers"](https://academy.lokalise.com/course/lokalise-for-developers) (Node SDK usage)
