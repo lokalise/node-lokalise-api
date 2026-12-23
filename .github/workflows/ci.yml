@@ -11,6 +11,7 @@ jobs:
   test:
     name: Node.js ${{ matrix.node-version }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.node-version == 27 }}
     strategy:
       fail-fast: false
       matrix:
@@ -20,6 +21,7 @@ jobs:
           - 24
           - 25
           - 26
+          - 27
         os:
           - ubuntu-latest
     env:
@@ -35,14 +37,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: ${{ matrix.node-version }}
+          allow-alpha: ${{ matrix.node-version == 27 }}
+
       - run: npm ci --ignore-scripts
       - run: npm test
 
       - uses: qltysh/qlty-action/coverage@a46e29cfd54065ae8a2c6b1fd3446aed1b1a4257
-        if: matrix.node-version == 24
+        if: matrix.node-version == 26
         with:
           token: ${{secrets.QLTY_COVERAGE_TOKEN}}
           files: coverage/lcov.info
