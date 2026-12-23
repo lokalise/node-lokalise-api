@@ -54,3 +54,7 @@
   path: custom-translation-statuses
 - title: Webhooks
   path: webhooks
+- title: Workflows
+  path: workflows
+- title: Workflow runs
+  path: workflow-runs

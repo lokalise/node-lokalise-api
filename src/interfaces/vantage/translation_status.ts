@@ -1,15 +1,8 @@
 export type TranslationProgressStatusVantage =
-	| "TRANSLATING"
-	| "PENDING_REVIEW"
-	| "COMPLETED"
-	| "FAILED"
-	| (string & {});
+	"TRANSLATING" | "PENDING_REVIEW" | "COMPLETED" | "FAILED" | (string & {});
 
 export type TranslationLanguageStatusVantage =
-	| "TRANSLATING"
-	| "PENDING_REVIEW"
-	| "COMPLETED"
-	| (string & {});
+	"TRANSLATING" | "PENDING_REVIEW" | "COMPLETED" | (string & {});
 
 export interface TranslationStatusLanguageVantage {
 	readonly languageId: string;

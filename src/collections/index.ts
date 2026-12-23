@@ -24,6 +24,8 @@ export { TranslationStatuses } from "./translation_statuses.js";
 export { Translations } from "./translations.js";
 export { UserGroups } from "./user_groups.js";
 export { AuditLogs } from "./v1/audit_logs.js";
+export { WorkflowRuns } from "./v1/workflow_runs.js";
+export { Workflows } from "./v1/workflows.js";
 export { ContentUnitsVantage } from "./vantage/content_units.js";
 export { ExportsVantage } from "./vantage/exports.js";
 export { ImportsVantage } from "./vantage/imports.js";

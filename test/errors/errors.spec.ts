@@ -133,15 +133,39 @@ describe("Errors", () => {
 			status: 200,
 			statusText: "OK",
 			headers: new Headers(),
-			text: vi.fn().mockRejectedValueOnce("broken json"),
+			text: vi.fn().mockRejectedValueOnce("connection interrupted"),
 		} as unknown as Response);
 
 		await expect(lokaliseApi.branches().list({ project_id })).rejects.toMatchObject({
-			message: "broken json",
-			code: 200,
+			message: "An unknown error occurred",
+			code: 500,
 			details: {
-				statusText: "OK",
-				reason: "JSON parsing error",
+				reason: "connection interrupted",
+			},
+		});
+	});
+
+	it("handles a timeout while reading the response body", async () => {
+		const client = new LokaliseApi({
+			apiKey: getTestApiKey(),
+			requestTimeout: 1000,
+		});
+
+		vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			statusText: "OK",
+			headers: new Headers(),
+			text: vi
+				.fn()
+				.mockRejectedValueOnce(new DOMException("The operation timed out", "TimeoutError")),
+		} as unknown as Response);
+
+		await expect(client.branches().list({ project_id })).rejects.toMatchObject({
+			message: "Request timed out after 1000ms",
+			code: 408,
+			details: {
+				reason: "timeout",
 			},
 		});
 	});

@@ -1,0 +1,12 @@
+{
+	"data": {
+		"id": "325ecf9d-793c-43bc-8d5f-54f792112d82",
+		"name": "Custom workflow",
+		"status": "live",
+		"triggerType": "scheduled",
+		"lastTriggeredAt": "2026-12-22T23:00:00.089Z",
+		"nextManualRunAvailableAt": null,
+		"createdAt": "2026-09-24T14:02:06.193Z",
+		"updatedAt": "2026-09-24T14:09:53.229Z"
+	}
+}

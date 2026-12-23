@@ -1,10 +1,5 @@
 export type UploadStatusVantage =
-	| "UPLOADING"
-	| "UPLOADED"
-	| "IMPORTING"
-	| "IMPORTED"
-	| "UPLOAD_FAILED"
-	| "IMPORT_FAILED";
+	"UPLOADING" | "UPLOADED" | "IMPORTING" | "IMPORTED" | "UPLOAD_FAILED" | "IMPORT_FAILED";
 
 export interface UploadErrorVantage {
 	readonly code: string;

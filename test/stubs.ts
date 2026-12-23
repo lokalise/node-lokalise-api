@@ -9,7 +9,7 @@ const packageVersion = await getVersion();
 
 const mockAgent = new MockAgent();
 setGlobalDispatcher(mockAgent);
-// mockAgent.disableNetConnect();
+mockAgent.disableNetConnect();
 
 type StubParams = Partial<{
 	uri: string;
@@ -64,6 +64,7 @@ export class Stub {
 			delay,
 		} = params;
 
+		this.version = version;
 		this.uriPath = this.buildUriPath(uri, query);
 		this.fixturePath = fixture ? `./fixtures/${fixture}` : "";
 		this.httpMethod = method;
@@ -73,7 +74,6 @@ export class Stub {
 		this.statusCode = status;
 		this.doFail = doFail;
 		this.rootUrl = rootUrl;
-		this.version = version;
 		this.data = data;
 		this.delay = delay ?? 0;
 	}
@@ -156,13 +156,25 @@ export class Stub {
 			return uri;
 		}
 
-		const stringifiedQuery = Object.fromEntries(
-			Object.entries(query)
-				.filter(([, value]) => value !== undefined && value !== null)
-				.map(([key, value]) => [key, String(value)]),
-		);
+		const searchParams = new URLSearchParams();
 
-		return `${uri}?${new URLSearchParams(stringifiedQuery).toString()}`;
+		for (const [key, value] of Object.entries(query)) {
+			if (value === undefined || value === null) {
+				continue;
+			}
+
+			if (this.version === "v1" && Array.isArray(value)) {
+				for (const item of value) {
+					searchParams.append(key, String(item));
+				}
+			} else {
+				searchParams.append(key, String(value));
+			}
+		}
+
+		const queryString = searchParams.toString();
+
+		return queryString ? `${uri}?${queryString}` : uri;
 	}
 
 	private buildMockOptions(): MockInterceptor.Options {

@@ -3,7 +3,7 @@
  *
  * The structure corresponds to the validation errors returned by the API.
  */
-export interface VantageValidationError {
+export interface ValidationError {
 	/** Validation rule that failed, for example "invalid_format". */
 	keyword: string;
 
@@ -23,7 +23,7 @@ export interface VantageValidationError {
 /**
  * Represents an error returned by the Vantage API.
  */
-export interface ApiErrorVantage {
+export interface StructuredApiError {
 	/** Machine-readable API error code, for example "VALIDATION_ERROR". */
 	readonly code: string;
 
@@ -36,5 +36,8 @@ export interface ApiErrorVantage {
 	 * Available when the API returns a VALIDATION_ERROR containing
 	 * a recognized validation error structure.
 	 */
-	readonly validationErrors?: VantageValidationError[];
+	readonly validationErrors?: ValidationError[];
+
+	/** HTTP status code returned by the API. */
+	readonly status?: number;
 }

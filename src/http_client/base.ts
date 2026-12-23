@@ -1,8 +1,9 @@
 import type { ClientData } from "../interfaces/client_data.js";
 import { getVersion } from "../lokalise/pkg.js";
 import { ApiError } from "../models/api_error.js";
-import { ApiErrorVantage } from "../models/vantage/api_error.js";
+import { StructuredApiError } from "../models/vantage/api_error.js";
 import type { HttpMethod } from "../types/http_method.js";
+import { isRecord } from "../utils/type_guards.js";
 
 export type ApiResponse = {
 	json: Record<string, unknown> | null;
@@ -39,22 +40,14 @@ export class ApiRequest {
 		this.params = { ...params };
 	}
 
-	public static async create(
-		uri: string,
-		method: HttpMethod,
-		body: object | object[] | null,
-		params: Record<string, unknown>,
-		clientData: ClientData,
-	): Promise<ApiRequest & { response: ApiResponse }>;
-
 	/**
-	 * Static async factory method to create an ApiRequest instance with a fully resolved response.
-	 * @param uri - The endpoint URI (versioned path expected).
-	 * @param method - The HTTP method (GET, POST, PUT, DELETE, etc).
+	 * Creates an API request and waits for its response.
+	 * @param uri - The endpoint URI without the API version.
+	 * @param method - The HTTP method.
 	 * @param body - The request payload, if applicable.
-	 * @param params - Query and/or path parameters.
-	 * @param clientData - Authentication and configuration data for the request.
-	 * @returns A promise that resolves to a fully constructed ApiRequest instance with the `response` set.
+	 * @param params - Query and path parameters.
+	 * @param clientData - Authentication and configuration data.
+	 * @returns An API request instance with its response populated.
 	 */
 	public static async create(
 		uri: string,
@@ -62,10 +55,11 @@ export class ApiRequest {
 		body: object | object[] | null,
 		params: Record<string, unknown>,
 		clientData: ClientData,
-	): Promise<ApiRequest> {
+	): Promise<ApiRequest & { response: ApiResponse }> {
 		const apiRequest = new ApiRequest(params);
-		apiRequest.response = await apiRequest.createPromise(uri, method, body, clientData);
-		return apiRequest;
+		const response = await apiRequest.createPromise(uri, method, body, clientData);
+
+		return Object.assign(apiRequest, { response });
 	}
 
 	/**
@@ -94,12 +88,23 @@ export class ApiRequest {
 
 		const target = new URL(url, prefixUrl);
 
-		const stringifiedParams: Record<string, string> = Object.fromEntries(
-			Object.entries(this.params)
-				.filter(([, value]) => value !== undefined && value !== null)
-				.map(([key, value]) => [key, String(value)]),
-		);
-		target.search = new URLSearchParams(stringifiedParams).toString();
+		const searchParams = new URLSearchParams();
+
+		for (const [key, value] of Object.entries(this.params)) {
+			if (value === undefined || value === null) {
+				continue;
+			}
+
+			if (clientData.version === "v1" && Array.isArray(value)) {
+				for (const item of value) {
+					searchParams.append(key, String(item));
+				}
+			} else {
+				searchParams.append(key, String(value));
+			}
+		}
+
+		target.search = searchParams.toString();
 
 		return this.fetchAndHandleResponse(
 			target,
@@ -123,30 +128,38 @@ export class ApiRequest {
 		requestTimeout = 0,
 		version = "api2",
 	): Promise<ApiResponse> {
-		if (!Number.isSafeInteger(requestTimeout) || requestTimeout < 0) {
-			throw new ApiError("requestTimeout must be a non-negative integer", 500);
+		if (
+			!Number.isSafeInteger(requestTimeout) ||
+			requestTimeout < 0 ||
+			requestTimeout > 2_147_483_647
+		) {
+			throw new ApiError("requestTimeout must be an integer between 0 and 2147483647", 500);
 		}
 
 		const signal = requestTimeout > 0 ? AbortSignal.timeout(requestTimeout) : undefined;
 
 		let response: Response;
+		let responseText: string;
 
 		try {
 			response = await fetch(target, {
 				...options,
 				...(signal ? { signal } : {}),
 			});
-		} catch (err) {
-			if (err instanceof Error) {
-				if (err.name === "TimeoutError") {
-					throw new ApiError(`Request timed out after ${requestTimeout}ms`, 408, {
-						reason: "timeout",
-					});
-				}
 
-				throw new ApiError(err.message, 500, {
-					reason: "network or fetch error",
-				});
+			responseText = await response.text();
+		} catch (err) {
+			if (signal?.aborted || (err instanceof Error && err.name === "TimeoutError")) {
+				throw new ApiError(
+					`Request timed out after ${requestTimeout}ms`,
+					408,
+					{ reason: "timeout" },
+					{ cause: err },
+				);
+			}
+
+			if (err instanceof Error) {
+				throw new ApiError(err.message, 500, { reason: "network or fetch error" }, { cause: err });
 			}
 
 			throw new ApiError("An unknown error occurred", 500, {
@@ -154,43 +167,65 @@ export class ApiRequest {
 			});
 		}
 
-		return this.processResponse(response, version);
+		return this.processResponse(response, responseText, version);
 	}
 
 	/**
-	 * Processes the fetch response.
-	 * Parses JSON when the response body is not empty.
+	 * Parses the response body and handles API-level errors.
 	 * @param response - The raw fetch Response object.
+	 * @param responseText - The response body as a string.
 	 * @param version - API version.
-	 * @returns A promise resolving to an ApiResponse if successful, or rejecting with ApiError otherwise.
+	 * @returns The parsed API response.
+	 * @throws An error if the response contains invalid JSON or indicates an API failure.
 	 */
-	protected async processResponse(response: Response, version = "api2"): Promise<ApiResponse> {
+	protected processResponse(
+		response: Response,
+		responseText: string,
+		version = "api2",
+	): ApiResponse {
 		let responseJSON: unknown = null;
 
-		try {
-			const responseText = await response.text();
-
-			if (responseText.length > 0) {
+		if (responseText.trim().length > 0) {
+			try {
 				responseJSON = JSON.parse(responseText);
+			} catch (error) {
+				throw new ApiError(
+					(error as SyntaxError).message,
+					response.status,
+					{
+						statusText: response.statusText,
+						reason: "JSON parsing error",
+					},
+					{ cause: error },
+				);
 			}
-		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-
-			throw new ApiError(message, response.status, {
-				statusText: response.statusText,
-				reason: "JSON parsing error",
-			});
 		}
 
 		if (response.ok) {
 			return {
-				json: responseJSON as Record<string, unknown>,
+				json: responseJSON as Record<string, unknown> | null,
 				headers: response.headers,
 			};
 		}
 
-		if (version.startsWith("vantage/")) {
-			throw this.getVantageErrorFromResp(responseJSON, response.status);
+		if (version === "v1" || version.startsWith("vantage/")) {
+			const error = this.getStructuredErrorFromResp(responseJSON, response.status);
+
+			if (error) {
+				throw error;
+			}
+
+			if (version.startsWith("vantage/")) {
+				throw new StructuredApiError(
+					"An unknown error occurred",
+					"unknown_error",
+					{
+						status: response.status,
+						reason: "unexpected response format",
+					},
+					response.status,
+				);
+			}
 		}
 
 		throw this.getErrorFromResp(responseJSON, response.status);
@@ -339,49 +374,38 @@ export class ApiRequest {
 		};
 	}
 
-	protected parseVantageError(json: unknown): ApiErrorVantage | null {
-		if (!json || typeof json !== "object" || Array.isArray(json)) {
+	protected parseStructuredError(json: unknown, status: number): StructuredApiError | null {
+		if (!isRecord(json)) {
 			return null;
 		}
 
-		const error = json as Record<string, unknown>;
-
-		if (typeof error.message !== "string" || typeof error.errorCode !== "string") {
+		if (typeof json.message !== "string" || typeof json.errorCode !== "string") {
 			return null;
 		}
 
-		const details =
-			error.details && typeof error.details === "object" && !Array.isArray(error.details)
-				? (error.details as Record<string, unknown>)
-				: undefined;
+		const details = isRecord(json.details) ? json.details : undefined;
 
-		return new ApiErrorVantage(error.message, error.errorCode, details);
+		return new StructuredApiError(json.message, json.errorCode, details, status);
 	}
 
-	protected getVantageErrorFromResp(respJson: unknown, fallbackStatus: number): Error {
-		if (respJson && typeof respJson === "object" && !Array.isArray(respJson)) {
-			const json = respJson as Record<string, unknown>;
+	protected getStructuredErrorFromResp(
+		respJson: unknown,
+		status: number,
+	): StructuredApiError | AggregateError | null {
+		if (!isRecord(respJson)) {
+			return null;
+		}
 
-			if (Array.isArray(json.errors)) {
-				const errors = json.errors
-					.map((error) => this.parseVantageError(error))
-					.filter((error): error is ApiErrorVantage => error !== null);
+		if (Array.isArray(respJson.errors)) {
+			const errors = respJson.errors
+				.map((error) => this.parseStructuredError(error, status))
+				.filter((error): error is StructuredApiError => error !== null);
 
-				if (errors.length > 0) {
-					return new AggregateError(errors, `Vantage API returned ${errors.length} error(s)`);
-				}
-			}
-
-			const error = this.parseVantageError(json);
-
-			if (error) {
-				return error;
+			if (errors.length > 0) {
+				return new AggregateError(errors, `API returned ${errors.length} error(s)`);
 			}
 		}
 
-		return new ApiErrorVantage("An unknown error occurred", "unknown_error", {
-			status: fallbackStatus,
-			reason: "unexpected response format",
-		});
+		return this.parseStructuredError(respJson, status);
 	}
 }

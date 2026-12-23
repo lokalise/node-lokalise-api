@@ -10,3 +10,8 @@ export type CursorPaginationParamsV1 = {
 	 */
 	cursor?: string;
 };
+
+export type ProjectWithTeam = {
+	project_id: string;
+	team_id: string | number;
+};

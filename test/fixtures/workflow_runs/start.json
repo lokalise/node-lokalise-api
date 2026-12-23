@@ -1,0 +1,13 @@
+{
+	"data": {
+		"id": "2bd28477-2115-416d-9c8b-5cb6acf5d627",
+		"workflowId": "325ecf9d-793c-43bc-8d5f-54f792112d82",
+		"status": "in_progress",
+		"type": "manual",
+		"source": "api",
+		"createdAt": "2026-12-23T17:46:46.609Z"
+	},
+	"meta": {
+		"statusUrl": "https://api.lokalise.com/v1/teams/176692/projects/7565202469c53c30428ce0.33693563/workflow-runs/2bd28477-2115-416d-9c8b-5cb6acf5d627"
+	}
+}
