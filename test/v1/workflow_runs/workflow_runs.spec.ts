@@ -1,6 +1,7 @@
 import { WorkflowRun } from "../../../src/models/v1/workflow_run.js";
 import { WorkflowRunDetails } from "../../../src/models/v1/workflow_run_details.js";
 import { WorkflowRunStarted } from "../../../src/models/v1/workflow_run_started.js";
+import { StructuredApiError } from "../../../src/models/vantage/api_error.js";
 import type { WorkflowRunParams, WorkflowRunStatus } from "../../../src/types/v1/workflow_runs.js";
 import { getCollectionItem } from "../../helpers/collection.js";
 import { getTestApiKey } from "../../helpers/get_env.js";
@@ -271,5 +272,35 @@ describe("WorkflowRuns", () => {
 		expect(run.id).to.eq(startedRunId);
 		expect(run.workflowId).to.eq(workflowId);
 		expect(run.status).to.eq("in_progress");
+	});
+
+	it("handles structured errors for workflow runs", async () => {
+		const params = {
+			team_id: teamId,
+			project_id: projectId,
+		};
+
+		const stub = new Stub({
+			uri: `${uri}/${runId}`,
+			version: "v1",
+			status: 404,
+			data: JSON.stringify({
+				message: "Cannot find specified workflow run",
+				errorCode: "WORKFLOW_RUN_NOT_FOUND",
+				details: { runId },
+			}),
+		});
+
+		await stub.setStub();
+
+		const request = lokaliseApi.workflowRuns().get(runId, params);
+
+		await expect(request).rejects.toBeInstanceOf(StructuredApiError);
+		await expect(request).rejects.toMatchObject({
+			status: 404,
+			code: "WORKFLOW_RUN_NOT_FOUND",
+			message: "Cannot find specified workflow run",
+			details: { runId },
+		});
 	});
 });

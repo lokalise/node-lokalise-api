@@ -1,3 +1,4 @@
+import { ApiError } from "../../../src/models/api_error.js";
 import { AuditEventV1 } from "../../../src/models/v1/audit_event.js";
 import type { AuditLogParams } from "../../../src/types/v1/audit_logs.js";
 import { getCollectionItem } from "../../helpers/collection.js";
@@ -152,5 +153,32 @@ describe("Audit logs", () => {
 		});
 
 		expect(lokaliseApi.clientData.version).toEqual("v1333");
+	});
+
+	it("preserves the legacy error format for audit logs", async () => {
+		const query = { limit: 9999 };
+
+		const stub = new Stub({
+			uri: "audit-logs",
+			version: "v1",
+			query,
+			status: 400,
+			data: JSON.stringify({
+				error: {
+					code: 400,
+					message: "Invalid params: limit: Too big: expected number to be <=1000",
+				},
+			}),
+		});
+
+		await stub.setStub();
+
+		const request = lokaliseApi.auditLogs().list(query);
+
+		await expect(request).rejects.toBeInstanceOf(ApiError);
+		await expect(request).rejects.toMatchObject({
+			code: 400,
+			message: "Invalid params: limit: Too big: expected number to be <=1000",
+		});
 	});
 });

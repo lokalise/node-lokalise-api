@@ -209,7 +209,23 @@ export class ApiRequest {
 		}
 
 		if (version === "v1" || version.startsWith("vantage/")) {
-			throw this.getStructuredErrorFromResp(responseJSON, response.status);
+			const error = this.getStructuredErrorFromResp(responseJSON, response.status);
+
+			if (error) {
+				throw error;
+			}
+
+			if (version.startsWith("vantage/")) {
+				throw new StructuredApiError(
+					"An unknown error occurred",
+					"unknown_error",
+					{
+						status: response.status,
+						reason: "unexpected response format",
+					},
+					response.status,
+				);
+			}
 		}
 
 		throw this.getErrorFromResp(responseJSON, response.status);
@@ -372,33 +388,24 @@ export class ApiRequest {
 		return new StructuredApiError(json.message, json.errorCode, details, status);
 	}
 
-	protected getStructuredErrorFromResp(respJson: unknown, fallbackStatus: number): Error {
-		if (isRecord(respJson)) {
-			if (Array.isArray(respJson.errors)) {
-				const errors = respJson.errors
-					.map((error) => this.parseStructuredError(error, fallbackStatus))
-					.filter((error): error is StructuredApiError => error !== null);
+	protected getStructuredErrorFromResp(
+		respJson: unknown,
+		status: number,
+	): StructuredApiError | AggregateError | null {
+		if (!isRecord(respJson)) {
+			return null;
+		}
 
-				if (errors.length > 0) {
-					return new AggregateError(errors, `Vantage API returned ${errors.length} error(s)`);
-				}
-			}
+		if (Array.isArray(respJson.errors)) {
+			const errors = respJson.errors
+				.map((error) => this.parseStructuredError(error, status))
+				.filter((error): error is StructuredApiError => error !== null);
 
-			const error = this.parseStructuredError(respJson, fallbackStatus);
-
-			if (error) {
-				return error;
+			if (errors.length > 0) {
+				return new AggregateError(errors, `API returned ${errors.length} error(s)`);
 			}
 		}
 
-		return new StructuredApiError(
-			"An unknown error occurred",
-			"unknown_error",
-			{
-				status: fallbackStatus,
-				reason: "unexpected response format",
-			},
-			fallbackStatus,
-		);
+		return this.parseStructuredError(respJson, status);
 	}
 }
