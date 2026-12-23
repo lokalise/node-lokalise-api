@@ -7,6 +7,6 @@ export { LokaliseApiVantage } from "./lokalise/lokalise_api_vantage.js";
 export { LokaliseOtaBundles } from "./lokalise/lokalise_ota_bundles.js";
 export { ApiError } from "./models/api_error.js";
 export { AuthError } from "./models/auth_error.js";
-export { ApiErrorVantage } from "./models/vantage/api_error.js";
+export { StructuredApiError } from "./models/vantage/api_error.js";
 export { LokaliseAuth } from "./oauth2/lokalise_auth.js";
 export type * from "./types/index.js";

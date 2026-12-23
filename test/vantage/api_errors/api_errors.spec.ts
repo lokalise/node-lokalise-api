@@ -1,14 +1,14 @@
-import { ApiErrorVantage } from "../../../src/models/vantage/api_error.js";
+import { StructuredApiError } from "../../../src/models/vantage/api_error.js";
 import { getTestApiKey } from "../../helpers/get_env.js";
 import { describe, expect, it, LokaliseApiVantage, Stub } from "../../setup.js";
 
-describe("ApiErrorVantage", () => {
+describe("StructuredApiError", () => {
 	it("creates an error without details", () => {
-		const error = new ApiErrorVantage("Resource not found", "resource_not_found");
+		const error = new StructuredApiError("Resource not found", "resource_not_found");
 
 		expect(error).toBeInstanceOf(Error);
-		expect(error).toBeInstanceOf(ApiErrorVantage);
-		expect(error.name).toBe("ApiErrorVantage");
+		expect(error).toBeInstanceOf(StructuredApiError);
+		expect(error.name).toBe("StructuredApiError");
 		expect(error.message).toBe("Resource not found");
 		expect(error.code).toBe("resource_not_found");
 		expect(error.details).toBeUndefined();
@@ -16,13 +16,15 @@ describe("ApiErrorVantage", () => {
 	});
 
 	it("converts an error without details to a string", () => {
-		const error = new ApiErrorVantage("Resource not found", "resource_not_found");
+		const error = new StructuredApiError("Resource not found", "resource_not_found");
 
-		expect(error.toString()).toBe("ApiErrorVantage: Resource not found (Code: resource_not_found)");
+		expect(error.toString()).toBe(
+			"StructuredApiError: Resource not found (Code: resource_not_found)",
+		);
 	});
 
 	it("converts an error with details to a string", () => {
-		const error = new ApiErrorVantage("Invalid request", "validation_error", {
+		const error = new StructuredApiError("Invalid request", "validation_error", {
 			field: "name",
 			reason: "required",
 			count: 2,
@@ -35,16 +37,16 @@ describe("ApiErrorVantage", () => {
 		});
 
 		expect(error.toString()).toBe(
-			'ApiErrorVantage: Invalid request (Code: validation_error) | Details: {"field":"name","reason":"required","count":2}',
+			'StructuredApiError: Invalid request (Code: validation_error) | Details: {"field":"name","reason":"required","count":2}',
 		);
 	});
 
 	it("handles empty details", () => {
-		const error = new ApiErrorVantage("Invalid request", "invalid_request", {});
+		const error = new StructuredApiError("Invalid request", "invalid_request", {});
 
 		expect(error.details).toEqual({});
 		expect(error.toString()).toBe(
-			"ApiErrorVantage: Invalid request (Code: invalid_request) | Details: {}",
+			"StructuredApiError: Invalid request (Code: invalid_request) | Details: {}",
 		);
 	});
 });
@@ -66,9 +68,9 @@ describe("Vantage API errors", () => {
 		await stub.setStub();
 
 		const request = lokaliseVantageApi.projectItems().list({ project_id });
-		await expect(request).rejects.toBeInstanceOf(ApiErrorVantage);
+		await expect(request).rejects.toBeInstanceOf(StructuredApiError);
 		await expect(request).rejects.toMatchObject({
-			name: "ApiErrorVantage",
+			name: "StructuredApiError",
 			message: "The requested resource was not found.",
 			code: "resource_not_found",
 		});
@@ -84,7 +86,7 @@ describe("Vantage API errors", () => {
 		await stub.setStub();
 
 		const request = lokaliseVantageApi.projectItems().list({ project_id });
-		await expect(request).rejects.toBeInstanceOf(ApiErrorVantage);
+		await expect(request).rejects.toBeInstanceOf(StructuredApiError);
 		await expect(request).rejects.toMatchObject({
 			message: "The request could not be processed.",
 			code: "invalid_request",
@@ -106,13 +108,13 @@ describe("Vantage API errors", () => {
 		await expect(request).rejects.toMatchObject({
 			errors: [
 				{
-					name: "ApiErrorVantage",
+					name: "StructuredApiError",
 					message: "Invalid value.",
 					code: "validation_error",
 					details: { field: "name" },
 				},
 				{
-					name: "ApiErrorVantage",
+					name: "StructuredApiError",
 					message: "Invalid value.",
 					code: "validation_error",
 					details: { field: "language" },
@@ -131,7 +133,7 @@ describe("Vantage API errors", () => {
 		await stub.setStub();
 
 		const request = lokaliseVantageApi.projectItems().list({ project_id });
-		await expect(request).rejects.toBeInstanceOf(ApiErrorVantage);
+		await expect(request).rejects.toBeInstanceOf(StructuredApiError);
 		await expect(request).rejects.toMatchObject({
 			message: "An unknown error occurred",
 			code: "unknown_error",
@@ -154,7 +156,7 @@ describe("Vantage API errors", () => {
 
 		const request = lokaliseVantageApi.projectItems().list({ project_id });
 
-		await expect(request).rejects.toBeInstanceOf(ApiErrorVantage);
+		await expect(request).rejects.toBeInstanceOf(StructuredApiError);
 		await expect(request).rejects.toMatchObject({
 			message: "An unknown error occurred",
 			code: "unknown_error",
@@ -177,7 +179,7 @@ describe("Vantage API errors", () => {
 
 		const request = lokaliseVantageApi.projectItems().list({ project_id });
 
-		await expect(request).rejects.toBeInstanceOf(ApiErrorVantage);
+		await expect(request).rejects.toBeInstanceOf(StructuredApiError);
 		await expect(request).rejects.toMatchObject({
 			message: "An unknown error occurred",
 			code: "unknown_error",
@@ -212,7 +214,7 @@ describe("Vantage API errors", () => {
 		];
 
 		const details = { error: validationErrors };
-		const error = new ApiErrorVantage("Invalid params", "VALIDATION_ERROR", details);
+		const error = new StructuredApiError("Invalid params", "VALIDATION_ERROR", details);
 
 		expect(error.validationErrors).toEqual(validationErrors);
 		expect(error.validationErrors).toHaveLength(2);
@@ -233,7 +235,7 @@ describe("Vantage API errors", () => {
 			params: { format: "guid" },
 		};
 
-		const error = new ApiErrorVantage("Invalid params", "VALIDATION_ERROR", {
+		const error = new StructuredApiError("Invalid params", "VALIDATION_ERROR", {
 			error: [
 				validError,
 				null,
@@ -265,7 +267,7 @@ describe("Vantage API errors", () => {
 			],
 		};
 
-		const error = new ApiErrorVantage("Access denied", "ACCESS_DENIED", details);
+		const error = new StructuredApiError("Access denied", "ACCESS_DENIED", details);
 
 		expect(error.validationErrors).toBeUndefined();
 		expect(error.details).toEqual(details);

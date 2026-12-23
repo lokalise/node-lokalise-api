@@ -1,6 +1,6 @@
 import type {
-	ApiErrorVantage as IApiErrorVantage,
-	VantageValidationError,
+	StructuredApiError as IStructuredApiError,
+	ValidationError,
 } from "../../interfaces/vantage/api_error.js";
 
 import { isRecord } from "../../utils/type_guards.js";
@@ -11,7 +11,7 @@ import { isRecord } from "../../utils/type_guards.js";
  * Validation errors are received as untrusted JSON, so their properties
  * must be checked before exposing them as typed objects.
  */
-function isValidationError(value: unknown): value is VantageValidationError {
+function isValidationError(value: unknown): value is ValidationError {
 	if (!isRecord(value)) {
 		return false;
 	}
@@ -31,7 +31,7 @@ function isValidationError(value: unknown): value is VantageValidationError {
  * Preserves the original API error details and provides convenient access
  * to individual validation issues when the error code is VALIDATION_ERROR.
  */
-export class ApiErrorVantage extends Error implements IApiErrorVantage {
+export class StructuredApiError extends Error implements IStructuredApiError {
 	/** Machine-readable API error code. */
 	readonly code: string;
 
@@ -46,20 +46,25 @@ export class ApiErrorVantage extends Error implements IApiErrorVantage {
 	 *
 	 * The original validation data remains available in details.
 	 */
-	readonly validationErrors?: VantageValidationError[];
+	readonly validationErrors?: ValidationError[];
 
-	constructor(message: string, code: string, details?: Record<string, unknown>) {
+	/** HTTP status code returned by the API. */
+	readonly status?: number;
+
+	constructor(message: string, code: string, details?: Record<string, unknown>, status?: number) {
 		super(message);
 
-		this.name = "ApiErrorVantage";
+		this.name = "StructuredApiError";
 		this.code = code;
+
+		if (status !== undefined) {
+			this.status = status;
+		}
 
 		if (details !== undefined) {
 			this.details = details;
 		}
 
-		// Extract recognized validation issues without modifying the
-		// original details object or assuming that every error has them.
 		if (code === "VALIDATION_ERROR" && Array.isArray(details?.error)) {
 			this.validationErrors = details.error.filter(isValidationError);
 		}

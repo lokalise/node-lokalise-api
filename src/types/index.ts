@@ -124,6 +124,22 @@ export type { UserGroupDeleted, UserGroupParams } from "./user_groups.js";
 export type { AuditLogParams } from "./v1/audit_logs.js";
 export type { CursorPaginationParamsV1, ProjectWithTeam } from "./v1/common_get_params.js";
 export type {
+	WorkflowRunCurrentStep,
+	WorkflowRunError,
+	WorkflowRunErrorType,
+	WorkflowRunMeta,
+	WorkflowRunOrigin,
+	WorkflowRunParams,
+	WorkflowRunSource,
+	WorkflowRunStartMeta,
+	WorkflowRunStartParams,
+	WorkflowRunStatus,
+	WorkflowRunStep,
+	WorkflowRunStepStatus,
+	WorkflowRunStepType,
+	WorkflowRunTask,
+} from "./v1/workflow_runs.js";
+export type {
 	WorkflowParams,
 	WorkflowStatus,
 	WorkflowTriggerType,

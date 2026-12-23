@@ -94,7 +94,7 @@ describe("LokaliseApi timeouts", () => {
 		});
 	});
 
-	it.each([-1, 1.5, NaN, Infinity])(
+	it.each([-1, 1.5, NaN, Infinity, 2_147_483_648])(
 		"rejects invalid request timeout: %s",
 		async (requestTimeout) => {
 			const client = new LokaliseApi({
@@ -108,7 +108,7 @@ describe("LokaliseApi timeouts", () => {
 					limit: 2,
 				}),
 			).rejects.toMatchObject({
-				message: "requestTimeout must be a non-negative integer",
+				message: "requestTimeout must be an integer between 0 and 2147483647",
 				code: 500,
 			});
 		},

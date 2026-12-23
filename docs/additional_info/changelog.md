@@ -5,6 +5,8 @@
 ## 17.1.0
 
 * Add support for the [Workflow endpoints](https://developers.lokalise.com/reference/get_v1-teams-teamid-projects-projectid-workflows-workflowid)
+* Rename `VantageValidationError` to `ValidationError`
+* Rename `ApiErrorVantage` to `StructuredApiError`
 
 ## 17.0.2 (10-Dec-2026)
 

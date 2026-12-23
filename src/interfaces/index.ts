@@ -48,8 +48,8 @@ export type { WorkflowRun } from "./v1/workflow_run.js";
 export type { WorkflowRunDetails } from "./v1/workflow_run_details.js";
 export type { WorkflowRunStarted } from "./v1/workflow_run_started.js";
 export type {
-	ApiErrorVantage as ApiErrorVantageInterface,
-	VantageValidationError,
+	StructuredApiError as StructuredApiErrorInterface,
+	ValidationError,
 } from "./vantage/api_error.js";
 export type { ContentUnitVantage } from "./vantage/content_unit.js";
 export type { CursorPaginatedResponseVantage } from "./vantage/cursor_paginated_response.js";
