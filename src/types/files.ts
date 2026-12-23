@@ -44,27 +44,12 @@ type Trigger =
 	| "azure";
 
 type PluralFormat =
-	| "json_string"
-	| "icu"
-	| "array"
-	| "generic"
-	| "symfony"
-	| "i18next"
-	| "i18next_v4";
+	"json_string" | "icu" | "array" | "generic" | "symfony" | "i18next" | "i18next_v4";
 
 type PlaceholderFormat = "printf" | "ios" | "icu" | "net" | "symfony" | "i18n" | "raw";
 
 type Indentation =
-	| "default"
-	| "1sp"
-	| "2sp"
-	| "3sp"
-	| "4sp"
-	| "5sp"
-	| "6sp"
-	| "7sp"
-	| "8sp"
-	| "tab";
+	"default" | "1sp" | "2sp" | "3sp" | "4sp" | "5sp" | "6sp" | "7sp" | "8sp" | "tab";
 
 type JavaPropertiesEncoding = "utf-8" | "latin-1";
 

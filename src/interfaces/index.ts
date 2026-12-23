@@ -43,6 +43,7 @@ export type { UserGroup } from "./user_group.js";
 export type { AuditEventV1 } from "./v1/audit_event.js";
 export type { CursorPaginatedResponseV1 } from "./v1/cursor_paginated_response.js";
 export type { CursorPaginatedResultV1 } from "./v1/cursor_paginated_result.js";
+export type { Workflow } from "./v1/workflow.js";
 export type {
 	ApiErrorVantage as ApiErrorVantageInterface,
 	VantageValidationError,

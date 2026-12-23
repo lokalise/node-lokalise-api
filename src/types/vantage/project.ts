@@ -1,10 +1,7 @@
 import type { CursorPaginationParams } from "./cursor_pagination_params.js";
 
 export type ProjectReviewThresholdVantage =
-	| "FULL_REVIEW"
-	| "CRITICAL_MAJOR_MINOR"
-	| "CRITICAL_MAJOR"
-	| "CRITICAL";
+	"FULL_REVIEW" | "CRITICAL_MAJOR_MINOR" | "CRITICAL_MAJOR" | "CRITICAL";
 
 export type ProjectTranslationSettingsVantage =
 	| {

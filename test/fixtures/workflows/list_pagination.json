@@ -1,0 +1,19 @@
+{
+	"data": [
+		{
+			"id": "41497744-a850-4034-9dc6-521e9bade74f",
+			"name": "Pro/Standard AI • Review task",
+			"status": "draft",
+			"triggerType": "scheduled",
+			"lastTriggeredAt": null,
+			"nextManualRunAvailableAt": null,
+			"createdAt": "2026-09-24T14:13:05.008Z",
+			"updatedAt": "2026-09-24T14:13:05.025Z"
+		}
+	],
+	"meta": {
+		"count": 1,
+		"cursor": "325ecf9d-793c-43bc-8d5f-54f792112d82",
+		"hasMore": false
+	}
+}

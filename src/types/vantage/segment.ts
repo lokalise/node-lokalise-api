@@ -1,11 +1,7 @@
 import type { CursorPaginationParams } from "./cursor_pagination_params.js";
 
 export type SegmentStatusVantage =
-	| "TRANSLATING"
-	| "TRANSLATION_FAILED"
-	| "LQA_IN_PROGRESS"
-	| "PENDING_REVIEW"
-	| "APPROVED";
+	"TRANSLATING" | "TRANSLATION_FAILED" | "LQA_IN_PROGRESS" | "PENDING_REVIEW" | "APPROVED";
 
 export type SegmentLastChangeSourceVantage = "TRANSLATION_MEMORY" | "AI" | "HUMAN" | "IMPORT";
 

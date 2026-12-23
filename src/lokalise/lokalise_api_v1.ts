@@ -1,4 +1,4 @@
-import { AuditLogs } from "../collections/index.js";
+import { AuditLogs, Workflows } from "../collections/index.js";
 import type { ClientParams } from "../interfaces/client_params.js";
 import { BaseClient } from "./base_client.js";
 
@@ -24,5 +24,12 @@ export class LokaliseApiV1 extends BaseClient {
 	 */
 	auditLogs(): AuditLogs {
 		return new AuditLogs(this.clientData);
+	}
+
+	/**
+	 * Access Workflow-related endpoints.
+	 */
+	workflows(): Workflows {
+		return new Workflows(this.clientData);
 	}
 }
