@@ -713,12 +713,102 @@ interface CursorPaginatedResultV1<T = unknown> {
   readonly has_more: boolean;
   readonly items: T[];
 }
+type CursorPaginationParams = {
+  after?: string;
+  limit?: number;
+};
+type WorkflowStatus = "draft" | "live" | "paused" | "canceled";
+type WorkflowTriggerType = "manual" | "scheduled" | "automated";
+type WorkflowParams = CursorPaginationParams & {
+  project_id: string;
+  team_id: number | string;
+  "filter-statuses"?: WorkflowStatus[];
+  "filter-trigger-types"?: WorkflowTriggerType[];
+};
+interface Workflow {
+  readonly id: string;
+  readonly name: string;
+  readonly status: WorkflowStatus;
+  readonly triggerType: WorkflowTriggerType;
+  readonly lastTriggeredAt: string | null;
+  readonly nextManualRunAvailableAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string | null;
+}
+type WorkflowRunStatus = "in_progress" | "completed" | "failed" | "skipped";
+type WorkflowRunSource = "ui" | "api" | "schedule" | "import" | (string & {});
+type WorkflowRunStepType = "trigger_step" | "clear_translations_step" | "apply_tm_step" | "translate_task_step" | "ai_mt_translation_step" | "ai_mt_translation_ai_scoring_step" | "review_task_step" | "review_task_ai_scoring_step" | "end_step";
+type WorkflowRunStepStatus = "in_progress" | "completed" | "failed";
+type WorkflowRunErrorType = "configuration" | "entitlement" | "rate_limit" | "system";
+type WorkflowRunOrigin = {
+  readonly type: "file_upload";
+  readonly source: "ui" | "api";
+  readonly fileNames: string[];
+};
+type WorkflowRunCurrentStep = {
+  readonly id: string;
+  readonly type: WorkflowRunStepType;
+  readonly title: string;
+};
+type WorkflowRunTask = {
+  readonly id: string;
+};
+type WorkflowRunStep = WorkflowRunCurrentStep & {
+  readonly status: WorkflowRunStepStatus;
+  readonly tasks: WorkflowRunTask[];
+};
+type WorkflowRunError = {
+  readonly type: WorkflowRunErrorType;
+  readonly message: string;
+};
+type WorkflowRunMeta = {
+  readonly links: {
+    readonly tasks: string;
+  };
+};
+type WorkflowRunParams = CursorPaginationParams & {
+  project_id: string;
+  team_id: number | string;
+  "filter-workflow-ids"?: string[];
+  "filter-statuses"?: WorkflowRunStatus[];
+  "filter-target-language-ids"?: string[];
+  "filter-created-after"?: string;
+  "filter-created-before"?: string;
+};
+type WorkflowRunStartParams = {
+  keyIds?: number[];
+};
+type WorkflowRunStartMeta = {
+  readonly statusUrl: string;
+};
+interface WorkflowRun {
+  readonly id: string;
+  readonly workflowId: string;
+  readonly status: WorkflowRunStatus;
+  readonly type: WorkflowTriggerType;
+  readonly source: WorkflowRunSource;
+  readonly createdAt: string;
+  readonly origin?: WorkflowRunOrigin;
+  readonly workflowName: string;
+  readonly targetLanguageIds: string[];
+  readonly completedAt: string | null;
+  readonly keysAffectedCount: number | null;
+  readonly currentStep: WorkflowRunCurrentStep | null;
+  readonly error: WorkflowRunError | null;
+}
+interface WorkflowRunDetails extends WorkflowRun {
+  readonly steps: WorkflowRunStep[];
+  readonly meta: WorkflowRunMeta;
+}
+interface WorkflowRunStarted extends Pick<WorkflowRun, "id" | "workflowId" | "status" | "type" | "source" | "createdAt"> {
+  readonly meta: WorkflowRunStartMeta;
+}
 /**
  * Describes a single Vantage API request validation issue.
  *
  * The structure corresponds to the validation errors returned by the API.
  */
-interface VantageValidationError {
+interface ValidationError {
   /** Validation rule that failed, for example "invalid_format". */
   keyword: string;
   /** JSON pointer to the invalid field, for example "/importId". */
@@ -733,7 +823,7 @@ interface VantageValidationError {
 /**
  * Represents an error returned by the Vantage API.
  */
-interface ApiErrorVantage$1 {
+interface StructuredApiError$1 {
   /** Machine-readable API error code, for example "VALIDATION_ERROR". */
   readonly code: string;
   /** Original error details returned by the API. */
@@ -744,12 +834,10 @@ interface ApiErrorVantage$1 {
    * Available when the API returns a VALIDATION_ERROR containing
    * a recognized validation error structure.
    */
-  readonly validationErrors?: VantageValidationError[];
+  readonly validationErrors?: ValidationError[];
+  /** HTTP status code returned by the API. */
+  readonly status?: number;
 }
-type CursorPaginationParams = {
-  after?: string;
-  limit?: number;
-};
 type ContentUnitParams = CursorPaginationParams & {
   project_id: string;
   item_id: string;
@@ -1043,7 +1131,7 @@ export declare class ApiError extends Error implements IApiError {
    * @param {number} code - The error code.
    * @param {Record<string, string | number | boolean>} [details] - Additional details about the error.
    */
-  constructor(message: string, code: number, details?: Record<string, string | number | boolean>);
+  constructor(message: string, code: number, details?: Record<string, string | number | boolean>, options?: ErrorOptions);
   /**
    * Returns a string representation of the error, including code and details.
    *
@@ -1057,7 +1145,7 @@ export declare class ApiError extends Error implements IApiError {
  * Preserves the original API error details and provides convenient access
  * to individual validation issues when the error code is VALIDATION_ERROR.
  */
-export declare class ApiErrorVantage extends Error implements ApiErrorVantage$1 {
+export declare class StructuredApiError extends Error implements StructuredApiError$1 {
   /** Machine-readable API error code. */
   readonly code: string;
   /** Original error details returned by the API. */
@@ -1070,8 +1158,10 @@ export declare class ApiErrorVantage extends Error implements ApiErrorVantage$1 
    *
    * The original validation data remains available in details.
    */
-  readonly validationErrors?: VantageValidationError[];
-  constructor(message: string, code: string, details?: Record<string, unknown>);
+  readonly validationErrors?: ValidationError[];
+  /** HTTP status code returned by the API. */
+  readonly status?: number;
+  constructor(message: string, code: string, details?: Record<string, unknown>, status?: number);
   /**
    * Returns a readable error description, including the error code
    * and original details when available.
@@ -1106,6 +1196,15 @@ declare class ApiRequest {
    * @param params - Query and/or path parameters.
    */
   constructor(params: Record<string, unknown>);
+  /**
+   * Creates an API request and waits for its response.
+   * @param uri - The endpoint URI without the API version.
+   * @param method - The HTTP method.
+   * @param body - The request payload, if applicable.
+   * @param params - Query and path parameters.
+   * @param clientData - Authentication and configuration data.
+   * @returns An API request instance with its response populated.
+   */
   static create(uri: string, method: HttpMethod, body: object | object[] | null, params: Record<string, unknown>, clientData: ClientData): Promise<ApiRequest & {
     response: ApiResponse;
   }>;
@@ -1128,13 +1227,14 @@ declare class ApiRequest {
    */
   protected fetchAndHandleResponse(target: URL, options: RequestInit, requestTimeout?: number, version?: string): Promise<ApiResponse>;
   /**
-   * Processes the fetch response.
-   * Parses JSON when the response body is not empty.
+   * Parses the response body and handles API-level errors.
    * @param response - The raw fetch Response object.
+   * @param responseText - The response body as a string.
    * @param version - API version.
-   * @returns A promise resolving to an ApiResponse if successful, or rejecting with ApiError otherwise.
+   * @returns The parsed API response.
+   * @throws An error if the response contains invalid JSON or indicates an API failure.
    */
-  protected processResponse(response: Response, version?: string): Promise<ApiResponse>;
+  protected processResponse(response: Response, responseText: string, version?: string): ApiResponse;
   /**
    * Derives an ApiError instance from the response JSON, which may follow various patterns.
    * @param respJson - The parsed JSON response from the server.
@@ -1164,8 +1264,8 @@ declare class ApiRequest {
    * @throws Error if a required parameter is missing.
    */
   protected mapUriParams(): (substring: string, isMandatory: string, paramName: string) => string;
-  protected parseVantageError(json: unknown): ApiErrorVantage | null;
-  protected getVantageErrorFromResp(respJson: unknown, fallbackStatus: number): Error;
+  protected parseStructuredError(json: unknown, status: number): StructuredApiError | null;
+  protected getStructuredErrorFromResp(respJson: unknown, status: number): StructuredApiError | AggregateError | null;
 }
 declare class PaginatedResult$1<T> implements PaginatedResult {
   totalResults: number;
@@ -2196,6 +2296,10 @@ type CursorPaginationParamsV1 = {
    * Pagination cursor returned by the previous response.
    */
   cursor?: string;
+};
+type ProjectWithTeam = {
+  project_id: string;
+  team_id: string | number;
 };
 type AuditLogParams = CursorPaginationParamsV1 & {
   /**
@@ -3443,14 +3547,33 @@ declare class AuditLogs extends BaseCollectionV1<AuditEventV1$1> {
   protected override get elementClass(): new (json: Record<string, unknown>) => AuditEventV1$1;
   list(request_params?: AuditLogParams): Promise<CursorPaginatedResultV1<AuditEventV1$1>>;
 }
-declare class ContentUnitVantage$1 implements ContentUnitVantage {
-  readonly id: string;
-  readonly projectId: string;
-  readonly type: ContentUnitTypeVantage;
-  readonly key: string;
-  readonly position: number;
-  readonly sourceSegmentsCount: number;
-  constructor(json: Record<string, unknown>);
+declare class WorkflowRun$1 extends BaseModel implements WorkflowRun {
+  id: string;
+  workflowId: string;
+  status: WorkflowRunStatus;
+  type: WorkflowTriggerType;
+  source: WorkflowRunSource;
+  createdAt: string;
+  origin?: WorkflowRunOrigin;
+  workflowName: string;
+  targetLanguageIds: string[];
+  completedAt: string | null;
+  keysAffectedCount: number | null;
+  currentStep: WorkflowRunCurrentStep | null;
+  error: WorkflowRunError | null;
+}
+declare class WorkflowRunDetails$1 extends WorkflowRun$1 implements WorkflowRunDetails {
+  steps: WorkflowRunStep[];
+  meta: WorkflowRunMeta;
+}
+declare class WorkflowRunStarted$1 extends BaseModel implements WorkflowRunStarted {
+  id: string;
+  workflowId: string;
+  status: WorkflowRunStatus;
+  type: WorkflowTriggerType;
+  source: WorkflowRunSource;
+  createdAt: string;
+  meta: WorkflowRunStartMeta;
 }
 declare class CursorPaginatedResultVantage$1<T> implements CursorPaginatedResultVantage<T> {
   readonly count: number;
@@ -3466,6 +3589,39 @@ declare abstract class BaseCollectionVantage<ElementType, SecondaryType = Elemen
   protected populateArrayFromJsonCursorVantage(json: Record<string, unknown>, headers: Headers): CursorPaginatedResultVantage$1<ElementType>;
   protected doGetVantage(params: Record<string, unknown>, uri?: string | null): Promise<ElementType>;
   protected doListArrayVantage(params: Record<string, unknown>): Promise<ElementType[]>;
+}
+declare class WorkflowRuns extends BaseCollectionVantage<WorkflowRun$1, WorkflowRunDetails$1> {
+  protected static override prefixURI: string;
+  protected override get elementClass(): new (json: Record<string, unknown>) => WorkflowRun$1;
+  list(request_params: WorkflowRunParams): Promise<CursorPaginatedResultVantage<WorkflowRun$1>>;
+  get(run_id: string, request_params: ProjectWithTeam): Promise<WorkflowRunDetails$1>;
+  start(workflow_id: string, request_params: ProjectWithTeam, body?: WorkflowRunStartParams): Promise<WorkflowRunStarted$1>;
+  private populateWithMeta;
+}
+declare class Workflow$1 extends BaseModel implements Workflow {
+  id: string;
+  name: string;
+  status: WorkflowStatus;
+  triggerType: WorkflowTriggerType;
+  lastTriggeredAt: string | null;
+  nextManualRunAvailableAt: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+declare class Workflows extends BaseCollectionVantage<Workflow$1> {
+  protected static override prefixURI: string;
+  protected override get elementClass(): new (json: Record<string, unknown>) => Workflow$1;
+  list(request_params: WorkflowParams): Promise<CursorPaginatedResultVantage<Workflow$1>>;
+  get(workflow_id: string, request_params: ProjectWithTeam): Promise<Workflow$1>;
+}
+declare class ContentUnitVantage$1 implements ContentUnitVantage {
+  readonly id: string;
+  readonly projectId: string;
+  readonly type: ContentUnitTypeVantage;
+  readonly key: string;
+  readonly position: number;
+  readonly sourceSegmentsCount: number;
+  constructor(json: Record<string, unknown>);
 }
 declare class ContentUnitsVantage extends BaseCollectionVantage<ContentUnitVantage$1> {
   protected static override prefixURI: string;
@@ -3987,6 +4143,14 @@ export declare class LokaliseApiV1 extends BaseClient {
    * Access Audit Logs endpoints.
    */
   auditLogs(): AuditLogs;
+  /**
+   * Access Workflow-related endpoints.
+   */
+  workflows(): Workflows;
+  /**
+   * Access Workflow runs-related endpoints.
+   */
+  workflowRuns(): WorkflowRuns;
 }
 export declare class LokaliseApiVantage extends BaseClient {
   constructor(params: ClientParams);
@@ -4088,5 +4252,5 @@ export declare class LokaliseAuth {
    */
   private handleReject;
 }
-export type { AiScoring, ApiErrorVantage$1 as ApiErrorVantageInterface, AuditEventV1, AuditLogParams, AuthData, BillingDetailsParams, Branch, BranchDeleted, BranchMerged, BranchParams, BulkResult, BulkUpdateKeyParams, CardDeleted, ClientData, ClientParams, Comment, CommentData, CommentDeleted, ContentUnitParams, ContentUnitTypeVantage, ContentUnitVantage, Contributor, ContributorCreateData, ContributorDeleted, ContributorLanguages, ContributorRights, ContributorRoles, ContributorUpdateData, CreateCardParams, CreateKeyData, CreateKeyParams, CreateLanguageParams, CreateOrderParams, CreateProjectParams, CreateScreenshotParams, CreateSnapshotParams, CreateTaskParams, CreateTermsParams, CreateTranslationStatusParams, CreateWebhookParams, CursorPaginatedResponseV1, CursorPaginatedResponseVantage, CursorPaginatedResult, CursorPaginatedResultV1, CursorPaginatedResultVantage, CursorPagination, CursorPaginationParamsV1, DownloadBundle, DownloadFileParams, DownloadedFileProcessDetails, ExportDownloadUrlVantage, ExportItemVantage, ExportLanguagesVantage, ExportListParams, ExportParams, ExportVantage, File, FileDeleted, FileFormat, Filenames, GetKeyParams, GetSegmentParams, GetTranslationParams, GlossaryTerm, HttpMethod, IApiError, IAuthError, ImportVantage, Jwt, Key, KeyDeleted, KeyParamsWithPagination, KeyProjectPagination, KeysBulkDeleted, Language, LanguageDeleted, ListFileParams, ListSegmentParams, ListTaskParams, ListTermsParams, ListTranslationParams, MergeBranchParams, NumericBool, Order, OtaBundle, OtaBundleArchive, OtaBundleUpdateData, OtaFramework, OtaFreezePeriod, OtaFreezePeriodParams, OtaProjectFramework, OtaRequestBundleParams, OtaResourceDeleted, OtaSdkToken, OtaStatistics, OtaTeamProject, OtaTeamProjectFramework, OtaUsageParams, PaginatedResult, PaginationParams, PaymentCard, Project, ProjectAndKey, ProjectDeleted, ProjectEmptied, ProjectItemParams, ProjectItemVantage, ProjectLanguageParams, ProjectLanguageVantage, ProjectListParams, ProjectOnly, ProjectParams, ProjectReviewThresholdVantage, ProjectSettings, ProjectStatistics, ProjectTranslationSettingsVantage, ProjectVantage, ProjectWithPagination, QueuedProcess, QueuedProcessDetails, RefreshTokenResponse, RequestTokenResponse, Screenshot, ScreenshotData, ScreenshotDeleted, Segment, SegmentLastChangeSourceVantage, SegmentParams, SegmentStatusVantage, SegmentUpdateBody, SegmentUpdateResultVantage, SegmentUpdateStatus, SegmentVantage, SegmentWarningVantage, Snapshot, SnapshotDeleted, StagedUploadFailureVantage, StagedUploadSuccessVantage, SupportedPlatforms, Task, TaskAssigneeTypeVantage, TaskAssignmentVantage, TaskDeleted, TaskLanguage, TaskParams, TaskSegmentStatusVantage, TaskSegmentVantage, TaskStatusVantage, TaskTypeVantage, TaskVantage, Team, TeamOnly, TeamUser, TeamUserBillingDetails, TeamUserDeleted, TeamUserParams, TeamWithPagination, TermsDeleted, Translation, TranslationData, TranslationMemory, TranslationProvider, TranslationStatus, TranslationStatusColors, TranslationStatusDeleted, TranslationStatusLanguageVantage, TranslationStatusVantage, UpdateKeyData, UpdateKeyDataWithId, UpdateLanguageParams, UpdateProjectParams, UpdateScreenshotParams, UpdateSegmentBodyParams, UpdateSegmentReqParams, UpdateTaskParams, UpdateTermsParams, UpdateTranslationParams, UpdateTranslationStatusParams, UpdateWebhookParams, UploadCompleteParams, UploadFileFromFssParams, UploadFileParams, UploadListParams, UploadStageFileParams, UploadStageParams, UploadStageVantage, UploadTargetVantage, UploadVantage, UploadedFileProcessDetails, UserGroup, UserGroupDeleted, UserGroupParams, VantageValidationError, Webhook, WebhookDeleted, WebhookEventLangMap, WebhookEvents, WebhookProjectBranchAdded, WebhookProjectBranchDeleted, WebhookProjectBranchMerged, WebhookProjectContributorAdded, WebhookProjectContributorAddedPublic, WebhookProjectContributorDeleted, WebhookProjectCopied, WebhookProjectDeleted, WebhookProjectExported, WebhookProjectImported, WebhookProjectKeyAdded, WebhookProjectKeyCommentAdded, WebhookProjectKeyModified, WebhookProjectKeysAdded, WebhookProjectKeysDeleted, WebhookProjectKeysModified, WebhookProjectLanguageRemoved, WebhookProjectLanguageSettingsChanged, WebhookProjectLanguagesAdded, WebhookProjectSnapshotCreated, WebhookProjectTaskClosed, WebhookProjectTaskCreated, WebhookProjectTaskDeleted, WebhookProjectTaskInitialTmLeverageCalculated, WebhookProjectTaskLanguageClosed, WebhookProjectTaskQueued, WebhookProjectTranslationProofread, WebhookProjectTranslationUpdated, WebhookProjectTranslationsProofread, WebhookProjectTranslationsUpdated, WebhookRegenerated, WebhookTeamOrderCompleted, WebhookTeamOrderCreated, WebhookTeamOrderDeleted };
+export type { AiScoring, AuditEventV1, AuditLogParams, AuthData, BillingDetailsParams, Branch, BranchDeleted, BranchMerged, BranchParams, BulkResult, BulkUpdateKeyParams, CardDeleted, ClientData, ClientParams, Comment, CommentData, CommentDeleted, ContentUnitParams, ContentUnitTypeVantage, ContentUnitVantage, Contributor, ContributorCreateData, ContributorDeleted, ContributorLanguages, ContributorRights, ContributorRoles, ContributorUpdateData, CreateCardParams, CreateKeyData, CreateKeyParams, CreateLanguageParams, CreateOrderParams, CreateProjectParams, CreateScreenshotParams, CreateSnapshotParams, CreateTaskParams, CreateTermsParams, CreateTranslationStatusParams, CreateWebhookParams, CursorPaginatedResponseV1, CursorPaginatedResponseVantage, CursorPaginatedResult, CursorPaginatedResultV1, CursorPaginatedResultVantage, CursorPagination, CursorPaginationParamsV1, DownloadBundle, DownloadFileParams, DownloadedFileProcessDetails, ExportDownloadUrlVantage, ExportItemVantage, ExportLanguagesVantage, ExportListParams, ExportParams, ExportVantage, File, FileDeleted, FileFormat, Filenames, GetKeyParams, GetSegmentParams, GetTranslationParams, GlossaryTerm, HttpMethod, IApiError, IAuthError, ImportVantage, Jwt, Key, KeyDeleted, KeyParamsWithPagination, KeyProjectPagination, KeysBulkDeleted, Language, LanguageDeleted, ListFileParams, ListSegmentParams, ListTaskParams, ListTermsParams, ListTranslationParams, MergeBranchParams, NumericBool, Order, OtaBundle, OtaBundleArchive, OtaBundleUpdateData, OtaFramework, OtaFreezePeriod, OtaFreezePeriodParams, OtaProjectFramework, OtaRequestBundleParams, OtaResourceDeleted, OtaSdkToken, OtaStatistics, OtaTeamProject, OtaTeamProjectFramework, OtaUsageParams, PaginatedResult, PaginationParams, PaymentCard, Project, ProjectAndKey, ProjectDeleted, ProjectEmptied, ProjectItemParams, ProjectItemVantage, ProjectLanguageParams, ProjectLanguageVantage, ProjectListParams, ProjectOnly, ProjectParams, ProjectReviewThresholdVantage, ProjectSettings, ProjectStatistics, ProjectTranslationSettingsVantage, ProjectVantage, ProjectWithPagination, ProjectWithTeam, QueuedProcess, QueuedProcessDetails, RefreshTokenResponse, RequestTokenResponse, Screenshot, ScreenshotData, ScreenshotDeleted, Segment, SegmentLastChangeSourceVantage, SegmentParams, SegmentStatusVantage, SegmentUpdateBody, SegmentUpdateResultVantage, SegmentUpdateStatus, SegmentVantage, SegmentWarningVantage, Snapshot, SnapshotDeleted, StagedUploadFailureVantage, StagedUploadSuccessVantage, StructuredApiError$1 as StructuredApiErrorInterface, SupportedPlatforms, Task, TaskAssigneeTypeVantage, TaskAssignmentVantage, TaskDeleted, TaskLanguage, TaskParams, TaskSegmentStatusVantage, TaskSegmentVantage, TaskStatusVantage, TaskTypeVantage, TaskVantage, Team, TeamOnly, TeamUser, TeamUserBillingDetails, TeamUserDeleted, TeamUserParams, TeamWithPagination, TermsDeleted, Translation, TranslationData, TranslationMemory, TranslationProvider, TranslationStatus, TranslationStatusColors, TranslationStatusDeleted, TranslationStatusLanguageVantage, TranslationStatusVantage, UpdateKeyData, UpdateKeyDataWithId, UpdateLanguageParams, UpdateProjectParams, UpdateScreenshotParams, UpdateSegmentBodyParams, UpdateSegmentReqParams, UpdateTaskParams, UpdateTermsParams, UpdateTranslationParams, UpdateTranslationStatusParams, UpdateWebhookParams, UploadCompleteParams, UploadFileFromFssParams, UploadFileParams, UploadListParams, UploadStageFileParams, UploadStageParams, UploadStageVantage, UploadTargetVantage, UploadVantage, UploadedFileProcessDetails, UserGroup, UserGroupDeleted, UserGroupParams, ValidationError, Webhook, WebhookDeleted, WebhookEventLangMap, WebhookEvents, WebhookProjectBranchAdded, WebhookProjectBranchDeleted, WebhookProjectBranchMerged, WebhookProjectContributorAdded, WebhookProjectContributorAddedPublic, WebhookProjectContributorDeleted, WebhookProjectCopied, WebhookProjectDeleted, WebhookProjectExported, WebhookProjectImported, WebhookProjectKeyAdded, WebhookProjectKeyCommentAdded, WebhookProjectKeyModified, WebhookProjectKeysAdded, WebhookProjectKeysDeleted, WebhookProjectKeysModified, WebhookProjectLanguageRemoved, WebhookProjectLanguageSettingsChanged, WebhookProjectLanguagesAdded, WebhookProjectSnapshotCreated, WebhookProjectTaskClosed, WebhookProjectTaskCreated, WebhookProjectTaskDeleted, WebhookProjectTaskInitialTmLeverageCalculated, WebhookProjectTaskLanguageClosed, WebhookProjectTaskQueued, WebhookProjectTranslationProofread, WebhookProjectTranslationUpdated, WebhookProjectTranslationsProofread, WebhookProjectTranslationsUpdated, WebhookRegenerated, WebhookTeamOrderCompleted, WebhookTeamOrderCreated, WebhookTeamOrderDeleted, Workflow, WorkflowParams, WorkflowRun, WorkflowRunCurrentStep, WorkflowRunDetails, WorkflowRunError, WorkflowRunErrorType, WorkflowRunMeta, WorkflowRunOrigin, WorkflowRunParams, WorkflowRunSource, WorkflowRunStartMeta, WorkflowRunStartParams, WorkflowRunStarted, WorkflowRunStatus, WorkflowRunStep, WorkflowRunStepStatus, WorkflowRunStepType, WorkflowRunTask, WorkflowStatus, WorkflowTriggerType };
 //# sourceMappingURL=main.d.mts.map

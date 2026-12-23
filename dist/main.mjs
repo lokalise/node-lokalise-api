@@ -47,8 +47,9 @@ var ApiError = class extends Error {
 	* @param {number} code - The error code.
 	* @param {Record<string, string | number | boolean>} [details] - Additional details about the error.
 	*/
-	constructor(message, code, details) {
-		super(message);
+	constructor(message, code, details, options) {
+		super(message, options);
+		this.name = "ApiError";
 		this.code = code;
 		if (details) this.details = details;
 	}
@@ -90,7 +91,7 @@ function isValidationError(value) {
 * Preserves the original API error details and provides convenient access
 * to individual validation issues when the error code is VALIDATION_ERROR.
 */
-var ApiErrorVantage = class extends Error {
+var StructuredApiError = class extends Error {
 	/** Machine-readable API error code. */
 	code;
 	/** Original error details returned by the API. */
@@ -104,10 +105,13 @@ var ApiErrorVantage = class extends Error {
 	* The original validation data remains available in details.
 	*/
 	validationErrors;
-	constructor(message, code, details) {
+	/** HTTP status code returned by the API. */
+	status;
+	constructor(message, code, details, status) {
 		super(message);
-		this.name = "ApiErrorVantage";
+		this.name = "StructuredApiError";
 		this.code = code;
+		if (status !== void 0) this.status = status;
 		if (details !== void 0) this.details = details;
 		if (code === "VALIDATION_ERROR" && Array.isArray(details?.error)) this.validationErrors = details.error.filter(isValidationError);
 	}
@@ -149,18 +153,18 @@ var ApiRequest = class ApiRequest {
 		this.params = { ...params };
 	}
 	/**
-	* Static async factory method to create an ApiRequest instance with a fully resolved response.
-	* @param uri - The endpoint URI (versioned path expected).
-	* @param method - The HTTP method (GET, POST, PUT, DELETE, etc).
+	* Creates an API request and waits for its response.
+	* @param uri - The endpoint URI without the API version.
+	* @param method - The HTTP method.
 	* @param body - The request payload, if applicable.
-	* @param params - Query and/or path parameters.
-	* @param clientData - Authentication and configuration data for the request.
-	* @returns A promise that resolves to a fully constructed ApiRequest instance with the `response` set.
+	* @param params - Query and path parameters.
+	* @param clientData - Authentication and configuration data.
+	* @returns An API request instance with its response populated.
 	*/
 	static async create(uri, method, body, params, clientData) {
 		const apiRequest = new ApiRequest(params);
-		apiRequest.response = await apiRequest.createPromise(uri, method, body, clientData);
-		return apiRequest;
+		const response = await apiRequest.createPromise(uri, method, body, clientData);
+		return Object.assign(apiRequest, { response });
 	}
 	/**
 	* Creates the request promise by composing the URL, building headers, and executing the fetch.
@@ -179,8 +183,13 @@ var ApiRequest = class ApiRequest {
 			...method !== "GET" && body ? { body: JSON.stringify(body) } : {}
 		};
 		const target = new URL(url, prefixUrl);
-		const stringifiedParams = Object.fromEntries(Object.entries(this.params).filter(([, value]) => value !== void 0 && value !== null).map(([key, value]) => [key, String(value)]));
-		target.search = new URLSearchParams(stringifiedParams).toString();
+		const searchParams = new URLSearchParams();
+		for (const [key, value] of Object.entries(this.params)) {
+			if (value === void 0 || value === null) continue;
+			if (clientData.version === "v1" && Array.isArray(value)) for (const item of value) searchParams.append(key, String(item));
+			else searchParams.append(key, String(value));
+		}
+		target.search = searchParams.toString();
 		return this.fetchAndHandleResponse(target, options, clientData.requestTimeout, clientData.version);
 	}
 	/**
@@ -192,47 +201,53 @@ var ApiRequest = class ApiRequest {
 	* @returns A promise resolving to an ApiResponse or rejecting with an ApiError.
 	*/
 	async fetchAndHandleResponse(target, options, requestTimeout = 0, version = "api2") {
-		if (!Number.isSafeInteger(requestTimeout) || requestTimeout < 0) throw new ApiError("requestTimeout must be a non-negative integer", 500);
+		if (!Number.isSafeInteger(requestTimeout) || requestTimeout < 0 || requestTimeout > 0x7fffffff) throw new ApiError("requestTimeout must be an integer between 0 and 2147483647", 500);
 		const signal = requestTimeout > 0 ? AbortSignal.timeout(requestTimeout) : void 0;
 		let response;
+		let responseText;
 		try {
 			response = await fetch(target, {
 				...options,
 				...signal ? { signal } : {}
 			});
+			responseText = await response.text();
 		} catch (err) {
-			if (err instanceof Error) {
-				if (err.name === "TimeoutError") throw new ApiError(`Request timed out after ${requestTimeout}ms`, 408, { reason: "timeout" });
-				throw new ApiError(err.message, 500, { reason: "network or fetch error" });
-			}
+			if (signal?.aborted || err instanceof Error && err.name === "TimeoutError") throw new ApiError(`Request timed out after ${requestTimeout}ms`, 408, { reason: "timeout" }, { cause: err });
+			if (err instanceof Error) throw new ApiError(err.message, 500, { reason: "network or fetch error" }, { cause: err });
 			throw new ApiError("An unknown error occurred", 500, { reason: String(err) });
 		}
-		return this.processResponse(response, version);
+		return this.processResponse(response, responseText, version);
 	}
 	/**
-	* Processes the fetch response.
-	* Parses JSON when the response body is not empty.
+	* Parses the response body and handles API-level errors.
 	* @param response - The raw fetch Response object.
+	* @param responseText - The response body as a string.
 	* @param version - API version.
-	* @returns A promise resolving to an ApiResponse if successful, or rejecting with ApiError otherwise.
+	* @returns The parsed API response.
+	* @throws An error if the response contains invalid JSON or indicates an API failure.
 	*/
-	async processResponse(response, version = "api2") {
+	processResponse(response, responseText, version = "api2") {
 		let responseJSON = null;
-		try {
-			const responseText = await response.text();
-			if (responseText.length > 0) responseJSON = JSON.parse(responseText);
+		if (responseText.trim().length > 0) try {
+			responseJSON = JSON.parse(responseText);
 		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
-			throw new ApiError(message, response.status, {
+			throw new ApiError(error.message, response.status, {
 				statusText: response.statusText,
 				reason: "JSON parsing error"
-			});
+			}, { cause: error });
 		}
 		if (response.ok) return {
 			json: responseJSON,
 			headers: response.headers
 		};
-		if (version.startsWith("vantage/")) throw this.getVantageErrorFromResp(responseJSON, response.status);
+		if (version === "v1" || version.startsWith("vantage/")) {
+			const error = this.getStructuredErrorFromResp(responseJSON, response.status);
+			if (error) throw error;
+			if (version.startsWith("vantage/")) throw new StructuredApiError("An unknown error occurred", "unknown_error", {
+				status: response.status,
+				reason: "unexpected response format"
+			}, response.status);
+		}
 		throw this.getErrorFromResp(responseJSON, response.status);
 	}
 	/**
@@ -305,27 +320,19 @@ var ApiRequest = class ApiRequest {
 			return "";
 		};
 	}
-	parseVantageError(json) {
-		if (!json || typeof json !== "object" || Array.isArray(json)) return null;
-		const error = json;
-		if (typeof error.message !== "string" || typeof error.errorCode !== "string") return null;
-		const details = error.details && typeof error.details === "object" && !Array.isArray(error.details) ? error.details : void 0;
-		return new ApiErrorVantage(error.message, error.errorCode, details);
+	parseStructuredError(json, status) {
+		if (!isRecord(json)) return null;
+		if (typeof json.message !== "string" || typeof json.errorCode !== "string") return null;
+		const details = isRecord(json.details) ? json.details : void 0;
+		return new StructuredApiError(json.message, json.errorCode, details, status);
 	}
-	getVantageErrorFromResp(respJson, fallbackStatus) {
-		if (respJson && typeof respJson === "object" && !Array.isArray(respJson)) {
-			const json = respJson;
-			if (Array.isArray(json.errors)) {
-				const errors = json.errors.map((error) => this.parseVantageError(error)).filter((error) => error !== null);
-				if (errors.length > 0) return new AggregateError(errors, `Vantage API returned ${errors.length} error(s)`);
-			}
-			const error = this.parseVantageError(json);
-			if (error) return error;
+	getStructuredErrorFromResp(respJson, status) {
+		if (!isRecord(respJson)) return null;
+		if (Array.isArray(respJson.errors)) {
+			const errors = respJson.errors.map((error) => this.parseStructuredError(error, status)).filter((error) => error !== null);
+			if (errors.length > 0) return new AggregateError(errors, `API returned ${errors.length} error(s)`);
 		}
-		return new ApiErrorVantage("An unknown error occurred", "unknown_error", {
-			status: fallbackStatus,
-			reason: "unexpected response format"
-		});
+		return this.parseStructuredError(respJson, status);
 	}
 };
 
@@ -1554,18 +1561,14 @@ var AuditLogs = class extends BaseCollectionV1 {
 	}
 };
 
-// src/models/vantage/content_unit.ts
-var ContentUnitVantage = class {
-	id;
-	projectId;
-	type;
-	key;
-	position;
-	sourceSegmentsCount;
-	constructor(json) {
-		Object.assign(this, json);
-	}
-};
+// src/models/v1/workflow_run.ts
+var WorkflowRun = class extends BaseModel {};
+
+// src/models/v1/workflow_run_details.ts
+var WorkflowRunDetails = class extends WorkflowRun {};
+
+// src/models/v1/workflow_run_started.ts
+var WorkflowRunStarted = class extends BaseModel {};
 
 // src/models/vantage/cursor_paginated_result.ts
 var CursorPaginatedResultVantage = class {
@@ -1618,6 +1621,68 @@ var BaseCollectionVantage = class extends BaseCollection {
 	}
 	doListArrayVantage(params) {
 		return this.createPromise("GET", params, this.populateArray, null);
+	}
+};
+
+// src/collections/v1/workflow_runs.ts
+var WorkflowRuns = class extends BaseCollectionVantage {
+	static prefixURI = "teams/{!:team_id}/projects/{!:project_id}/workflow-runs/{:id}";
+	get elementClass() {
+		return WorkflowRun;
+	}
+	list(request_params) {
+		return this.doListCursorVantage(request_params);
+	}
+	get(run_id, request_params) {
+		return this.createPromise("GET", {
+			...request_params,
+			id: run_id
+		}, (json) => this.populateWithMeta(json, WorkflowRunDetails), null);
+	}
+	start(workflow_id, request_params, body = {}) {
+		return this.createPromise("POST", {
+			...request_params,
+			workflow_id
+		}, (json) => this.populateWithMeta(json, WorkflowRunStarted), body, "teams/{!:team_id}/projects/{!:project_id}/workflows/{!:workflow_id}/actions/run");
+	}
+	populateWithMeta(json, model) {
+		const { data, meta } = json;
+		if (!isRecord(data)) throw new Error(`Expected 'data' to be an object for a workflow run but received: ${typeof data}`);
+		if (!isRecord(meta)) throw new Error(`Expected 'meta' to be an object for a workflow run but received: ${typeof meta}`);
+		return new model({
+			...data,
+			meta
+		});
+	}
+};
+
+// src/models/v1/workflow.ts
+var Workflow = class extends BaseModel {};
+
+// src/collections/v1/workflows.ts
+var Workflows = class extends BaseCollectionVantage {
+	static prefixURI = "teams/{!:team_id}/projects/{!:project_id}/workflows/{:id}";
+	get elementClass() {
+		return Workflow;
+	}
+	list(request_params) {
+		return this.doListCursorVantage(request_params);
+	}
+	get(workflow_id, request_params) {
+		return this.doGet(workflow_id, request_params);
+	}
+};
+
+// src/models/vantage/content_unit.ts
+var ContentUnitVantage = class {
+	id;
+	projectId;
+	type;
+	key;
+	position;
+	sourceSegmentsCount;
+	constructor(json) {
+		Object.assign(this, json);
 	}
 };
 
@@ -2416,6 +2481,18 @@ var LokaliseApiV1 = class extends BaseClient {
 	auditLogs() {
 		return new AuditLogs(this.clientData);
 	}
+	/**
+	* Access Workflow-related endpoints.
+	*/
+	workflows() {
+		return new Workflows(this.clientData);
+	}
+	/**
+	* Access Workflow runs-related endpoints.
+	*/
+	workflowRuns() {
+		return new WorkflowRuns(this.clientData);
+	}
 };
 
 // src/lokalise/lokalise_api_vantage.ts
@@ -2648,5 +2725,5 @@ var LokaliseAuth = class {
 	}
 };
 
-export { ApiError, ApiErrorVantage, AuthError, LokaliseApi, LokaliseApiOAuth, LokaliseApiOta, LokaliseApiV1, LokaliseApiVantage, LokaliseAuth, LokaliseOtaBundles };
+export { ApiError, AuthError, LokaliseApi, LokaliseApiOAuth, LokaliseApiOta, LokaliseApiV1, LokaliseApiVantage, LokaliseAuth, LokaliseOtaBundles, StructuredApiError };
 //# sourceMappingURL=main.mjs.map
