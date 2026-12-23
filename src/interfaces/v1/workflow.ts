@@ -5,8 +5,8 @@ export interface Workflow {
 	readonly name: string;
 	readonly status: WorkflowStatus;
 	readonly triggerType: WorkflowTriggerType;
-	readonly lastTriggeredAt: string;
-	readonly nextManualRunAvailableAt: string;
+	readonly lastTriggeredAt: string | null;
+	readonly nextManualRunAvailableAt: string | null;
 	readonly createdAt: string;
-	readonly updatedAt: string;
+	readonly updatedAt: string | null;
 }

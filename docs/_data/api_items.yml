@@ -56,3 +56,5 @@
   path: webhooks
 - title: Workflows
   path: workflows
+- title: Workflow runs
+  path: workflow-runs

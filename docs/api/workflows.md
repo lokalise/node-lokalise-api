@@ -24,7 +24,7 @@ const workflows = await lokaliseApi.workflows().list(params);
 
 workflows.cursor; // => "325ecf9d-793c-43bc-8d5f-54f792112d82"
 
-workflow.items[0].status; // => "draft"
+workflows.items[0].status; // => "draft"
 ```
 
 ## Fetch a single workflow

@@ -94,12 +94,23 @@ export class ApiRequest {
 
 		const target = new URL(url, prefixUrl);
 
-		const stringifiedParams: Record<string, string> = Object.fromEntries(
-			Object.entries(this.params)
-				.filter(([, value]) => value !== undefined && value !== null)
-				.map(([key, value]) => [key, String(value)]),
-		);
-		target.search = new URLSearchParams(stringifiedParams).toString();
+		const searchParams = new URLSearchParams();
+
+		for (const [key, value] of Object.entries(this.params)) {
+			if (value === undefined || value === null) {
+				continue;
+			}
+
+			if (clientData.version === "v1" && Array.isArray(value)) {
+				for (const item of value) {
+					searchParams.append(key, String(item));
+				}
+			} else {
+				searchParams.append(key, String(value));
+			}
+		}
+
+		target.search = searchParams.toString();
 
 		return this.fetchAndHandleResponse(
 			target,

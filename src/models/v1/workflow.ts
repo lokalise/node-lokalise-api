@@ -7,8 +7,8 @@ export class Workflow extends BaseModel implements WorkflowInterface {
 	declare name: string;
 	declare status: WorkflowStatus;
 	declare triggerType: WorkflowTriggerType;
-	declare lastTriggeredAt: string;
-	declare nextManualRunAvailableAt: string;
+	declare lastTriggeredAt: string | null;
+	declare nextManualRunAvailableAt: string | null;
 	declare createdAt: string;
-	declare updatedAt: string;
+	declare updatedAt: string | null;
 }

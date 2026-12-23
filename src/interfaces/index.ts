@@ -44,6 +44,9 @@ export type { AuditEventV1 } from "./v1/audit_event.js";
 export type { CursorPaginatedResponseV1 } from "./v1/cursor_paginated_response.js";
 export type { CursorPaginatedResultV1 } from "./v1/cursor_paginated_result.js";
 export type { Workflow } from "./v1/workflow.js";
+export type { WorkflowRun } from "./v1/workflow_run.js";
+export type { WorkflowRunDetails } from "./v1/workflow_run_details.js";
+export type { WorkflowRunStarted } from "./v1/workflow_run_started.js";
 export type {
 	ApiErrorVantage as ApiErrorVantageInterface,
 	VantageValidationError,

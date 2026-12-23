@@ -1,0 +1,30 @@
+{
+	"data": {
+		"id": "edec6024-6267-4133-92e5-b86e9c923591",
+		"workflowId": "325ecf9d-793c-43bc-8d5f-54f792112d82",
+		"status": "skipped",
+		"type": "scheduled",
+		"source": "schedule",
+		"createdAt": "2026-12-22T23:00:00.089Z",
+		"workflowName": "Custom workflow",
+		"targetLanguageIds": ["666", "673"],
+		"completedAt": "2026-12-22T23:00:02.208Z",
+		"keysAffectedCount": 0,
+		"currentStep": null,
+		"steps": [
+			{
+				"id": "TriggerStep",
+				"type": "trigger_step",
+				"title": "Trigger and scope",
+				"status": "completed",
+				"tasks": []
+			}
+		],
+		"error": null
+	},
+	"meta": {
+		"links": {
+			"tasks": "https://api.lokalise.com/api2/projects/7565202469c53c30428ce0.33693563/tasks"
+		}
+	}
+}

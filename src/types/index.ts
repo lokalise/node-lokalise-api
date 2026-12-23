@@ -122,7 +122,7 @@ export type {
 } from "./translations.js";
 export type { UserGroupDeleted, UserGroupParams } from "./user_groups.js";
 export type { AuditLogParams } from "./v1/audit_logs.js";
-export type { CursorPaginationParamsV1 } from "./v1/common_get_params.js";
+export type { CursorPaginationParamsV1, ProjectWithTeam } from "./v1/common_get_params.js";
 export type {
 	WorkflowParams,
 	WorkflowStatus,
