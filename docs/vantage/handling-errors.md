@@ -12,8 +12,8 @@ An `StructuredApiError` instance provides the following properties:
 |---|---|---|
 | `message` | `string` | Human-readable error message. |
 | `code` | `string` | Machine-readable error code, such as `VALIDATION_ERROR` or `ACCESS_DENIED`. |
-| `details` | `Record<string, unknown> \| undefined` | Additional error information returned by the API. |
-| `validationErrors` | `ValidationError[] \| undefined` | Individual validation issues, when available. |
+| `details` | `Record<string, unknown> | undefined` | Additional error information returned by the API. |
+| `validationErrors` | `ValidationError[] | undefined` | Individual validation issues, when available. |
 
 The original error details are preserved, including any properties that the SDK does not explicitly recognize.
 
