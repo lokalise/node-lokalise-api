@@ -303,4 +303,26 @@ describe("WorkflowRuns", () => {
 			details: { runId },
 		});
 	});
+
+	it("serializes multiple filter values as repeated query parameters", async () => {
+		const params: WorkflowRunParams = {
+			team_id: teamId,
+			project_id: projectId,
+			limit: 1,
+			"filter-target-language-ids": ["666", "673"],
+		};
+
+		const stub = new Stub({
+			fixture: "workflow_runs/list_pagination.json",
+			uri: `${uri}?limit=1&filter-target-language-ids=666&filter-target-language-ids=673`,
+			version: "v1",
+		});
+
+		await stub.setStub();
+
+		const runs = await lokaliseApi.workflowRuns().list(params);
+
+		expect(runs.count).to.eq(1);
+		expect(runs.items).to.have.lengthOf(1);
+	});
 });
